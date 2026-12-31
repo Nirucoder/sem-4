@@ -49,6 +49,7 @@
   --display: 'Space Grotesk', Inter, system-ui, -apple-system, sans-serif;
   --sans: 'Plus Jakarta Sans', Inter, system-ui, -apple-system, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sb-w: 262px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -146,8 +147,18 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
 /* App Shell */
 .app {
   display: grid;
-  grid-template-columns: 262px minmax(0, 1fr);
+  grid-template-columns: var(--sb-w) minmax(0, 1fr);
   min-height: 100vh;
+  transition: grid-template-columns 0.18s ease;
+}
+.app.sb-closed {
+  grid-template-columns: 0px minmax(0, 1fr);
+}
+.app.sb-dragging,
+.app.sb-dragging * {
+  transition: none !important;
+  user-select: none !important;
+  cursor: col-resize !important;
 }
 
 /* Mobile Header */
@@ -203,33 +214,107 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
   position: sticky;
   top: 0;
   height: 100vh;
+  min-width: 0;
   background: var(--sidebar);
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   z-index: 50;
+  transition: opacity 0.14s ease, border-color 0.14s ease;
 }
+.app.sb-closed .sidebar {
+  border-right-color: transparent;
+  pointer-events: none;
+  opacity: 0;
+}
+.app.sb-snap-close .sidebar {
+  opacity: 0.42;
+}
+.sb-resizer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--sb-w) - 5px);
+  width: 10px;
+  z-index: 60;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+.sb-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.14s ease;
+}
+.sb-resizer:hover::after,
+.sb-resizer:focus-visible::after,
+.app.sb-dragging .sb-resizer::after {
+  background: var(--accent);
+}
+.sb-resizer:focus-visible { outline: none; }
+.app.sb-closed .sb-resizer {
+  left: 0;
+  width: 12px;
+  cursor: e-resize;
+}
+.app.sb-closed .sb-resizer::after { left: 0; width: 3px; }
 .sb-head {
-  padding: 20px 18px 14px;
+  padding: 20px 16px 14px 18px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
 }
 .sb-close {
-  display: none;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--dim);
+  display: inline-flex;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: 5px;
   align-items: center;
   justify-content: center;
   padding: 0;
   flex: none;
+  transition: background 0.12s, color 0.12s;
 }
+.sb-close:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.ws-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.sb-open-btn {
+  display: none;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--dim);
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex: none;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.sb-open-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+.app.sb-closed .sb-open-btn { display: inline-flex; }
 .eyebrow {
   font-size: 11.5px;
   font-weight: 500;
@@ -1101,7 +1186,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
 
 /* Responsive */
 @media (max-width: 860px) {
-  .app { display: block; }
+  .app, .app.sb-closed { display: block; }
   .mobile-bar { display: flex; }
   .sidebar {
     position: fixed;
@@ -1112,10 +1197,19 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
     transform: translateX(-100%);
     transition: transform 0.2s ease;
     box-shadow: var(--shadow-drawer);
+    border-right: 1px solid var(--line);
+    opacity: 1 !important;
+    pointer-events: auto !important;
   }
   .sidebar.open { transform: translateX(0); }
   .sidebar-backdrop.open { display: block; }
-  .sb-close { display: inline-flex; }
+  .sb-open-btn { display: none !important; }
+  .sb-resizer, .app.sb-closed .sb-resizer {
+    left: 0;
+    width: 14px;
+    cursor: default;
+  }
+  .sb-resizer::after { display: none; }
   .ws-inner { padding: 20px 16px 56px; }
   .search-row { flex-direction: column; }
   .reset-btn { padding: 9px 14px; }
@@ -1136,15 +1230,15 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
 </div>
 <div class="sidebar-backdrop" id="backdrop"></div>
 
-<div class="app">
+<div class="app" id="app">
   <aside class="sidebar" id="sidebar" aria-label="Study tracker navigation">
     <div class="sb-head">
-      <div>
+      <div style="min-width:0">
         <h2 class="sb-title">My study tracker</h2>
         <p class="eyebrow">Sem-4 · Study Bench</p>
       </div>
-      <button type="button" class="sb-close" id="sbClose" aria-label="Close menu">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      <button type="button" class="sb-close" id="sbClose" aria-label="Close sidebar" title="Close sidebar">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><polyline points="15 10 13 12 15 14"/></svg>
       </button>
     </div>
 
@@ -1174,11 +1268,15 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
       <div class="mastery-bar"><i id="masteryFill" style="width:0%"></i></div>
     </div>
   </aside>
+  <div class="sb-resizer" id="sbResizer" role="separator" aria-orientation="vertical" aria-label="Drag to resize, close, or open sidebar" tabindex="0" title="Drag to resize or close/open · Double-click to toggle"></div>
 
   <main class="workspace" id="workspace">
     <div class="ws-inner">
       <header class="ws-head">
-        <div>
+        <div class="ws-title-group">
+          <button type="button" class="sb-open-btn" id="sbOpenBtn" aria-label="Open sidebar" title="Open sidebar">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><polyline points="13 10 15 12 13 14"/></svg>
+          </button>
           <h1 class="ws-title" id="wsTitle">Algorithms (DAA)</h1>
         </div>
         <div class="ws-actions">
@@ -1851,14 +1949,171 @@ function applyHash() {
   renderAll();
 }
 
-// Mobile Sidebar Drawer
-function setMenu(open) {
-  $('sidebar').classList.toggle('open', open);
-  $('backdrop').classList.toggle('open', open);
+// Sidebar Drawer, Resize & Drag-to-Open/Close
+const isMobile = () => window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
+const SB_DEFAULT_W = 262, SB_MIN_W = 200, SB_MAX_W = 440, SB_SNAP_CLOSE = 120;
+const uiSidebar = Object.assign({ width: SB_DEFAULT_W, closed: false }, loadObj('ui-sidebar'));
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+
+function applySidebar() {
+  const w = clamp(Number(uiSidebar.width) || SB_DEFAULT_W, SB_MIN_W, SB_MAX_W);
+  uiSidebar.width = w;
+  $('app').style.setProperty('--sb-w', (uiSidebar.closed ? 0 : w) + 'px');
+  $('app').classList.toggle('sb-closed', !!uiSidebar.closed);
+  $('sbResizer').setAttribute('aria-valuenow', uiSidebar.closed ? 0 : w);
 }
+
+function setMenu(open) {
+  const sb = $('sidebar'), bd = $('backdrop');
+  if (sb.style) sb.style.transform = '';
+  if (bd.style) bd.style.opacity = '';
+  sb.classList.toggle('open', open);
+  bd.classList.toggle('open', open);
+}
+
 $('menuBtn').addEventListener('click', () => setMenu(true));
-$('sbClose').addEventListener('click', () => setMenu(false));
+$('sbClose').addEventListener('click', () => {
+  if (isMobile()) { setMenu(false); return; }
+  uiSidebar.closed = true;
+  save('ui-sidebar', uiSidebar);
+  applySidebar();
+});
+$('sbOpenBtn').addEventListener('click', () => {
+  uiSidebar.closed = false;
+  save('ui-sidebar', uiSidebar);
+  applySidebar();
+});
 $('backdrop').addEventListener('click', () => setMenu(false));
+
+// Drag handle (desktop resize/close/open + mobile left-edge swipe-open)
+let dragState = null;
+$('sbResizer').addEventListener('pointerdown', e => {
+  if (e.button !== undefined && e.button !== 0) return;
+  dragState = {
+    id: e.pointerId,
+    mobile: isMobile(),
+    startX: e.clientX,
+    moved: false,
+    drawerW: Math.min(300, (window.innerWidth || 360) * 0.86)
+  };
+  $('app').classList.add('sb-dragging');
+  if (dragState.mobile) {
+    $('backdrop').classList.add('open');
+    if ($('backdrop').style) $('backdrop').style.opacity = '0';
+  }
+  if ($('sbResizer').setPointerCapture) $('sbResizer').setPointerCapture(e.pointerId);
+});
+
+$('sbResizer').addEventListener('pointermove', e => {
+  if (!dragState || e.pointerId !== dragState.id) return;
+  const x = e.clientX;
+  if (Math.abs(x - dragState.startX) > 3) dragState.moved = true;
+  if (dragState.mobile) {
+    const dw = dragState.drawerW;
+    const clamped = clamp(x, 0, dw);
+    if ($('sidebar').style) $('sidebar').style.transform = `translateX(${clamped - dw}px)`;
+    if ($('backdrop').style) $('backdrop').style.opacity = String(clamped / dw);
+    return;
+  }
+  if (x < SB_SNAP_CLOSE) {
+    $('app').style.setProperty('--sb-w', clamp(x, 0, SB_SNAP_CLOSE) + 'px');
+    $('app').classList.add('sb-snap-close');
+    $('app').classList.remove('sb-closed');
+  } else {
+    $('app').style.setProperty('--sb-w', clamp(x, SB_SNAP_CLOSE, SB_MAX_W) + 'px');
+    $('app').classList.remove('sb-snap-close');
+    $('app').classList.remove('sb-closed');
+  }
+});
+
+function finishDrag(e) {
+  if (!dragState || (e && e.pointerId !== undefined && e.pointerId !== dragState.id)) return;
+  const ds = dragState;
+  dragState = null;
+  $('app').classList.remove('sb-dragging');
+  $('app').classList.remove('sb-snap-close');
+  const x = e && typeof e.clientX === 'number' ? e.clientX : ds.startX;
+
+  if (ds.mobile) {
+    setMenu(x > ds.drawerW * 0.35);
+    return;
+  }
+  if (!ds.moved) {
+    if (uiSidebar.closed) {
+      uiSidebar.closed = false;
+      save('ui-sidebar', uiSidebar);
+    }
+    applySidebar();
+    return;
+  }
+  if (x < SB_SNAP_CLOSE) {
+    uiSidebar.closed = true;
+  } else {
+    uiSidebar.closed = false;
+    uiSidebar.width = clamp(x, SB_MIN_W, SB_MAX_W);
+  }
+  save('ui-sidebar', uiSidebar);
+  applySidebar();
+}
+$('sbResizer').addEventListener('pointerup', finishDrag);
+$('sbResizer').addEventListener('pointercancel', finishDrag);
+$('sbResizer').addEventListener('dblclick', () => {
+  if (isMobile() || uiSidebar.closed) return;
+  uiSidebar.closed = true;
+  save('ui-sidebar', uiSidebar);
+  applySidebar();
+});
+$('sbResizer').addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    if (uiSidebar.closed) return;
+    if (uiSidebar.width - 20 < SB_MIN_W) uiSidebar.closed = true;
+    else uiSidebar.width -= 20;
+    save('ui-sidebar', uiSidebar);
+    applySidebar();
+  } else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    if (uiSidebar.closed) uiSidebar.closed = false;
+    else uiSidebar.width = clamp(uiSidebar.width + 20, SB_MIN_W, SB_MAX_W);
+    save('ui-sidebar', uiSidebar);
+    applySidebar();
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    uiSidebar.closed = !uiSidebar.closed;
+    save('ui-sidebar', uiSidebar);
+    applySidebar();
+  }
+});
+
+// Mobile swipe-left on open drawer to drag it shut
+let drawerDrag = null;
+$('sidebar').addEventListener('pointerdown', e => {
+  if (!isMobile() || !$('sidebar').classList.contains('open')) return;
+  if (e.target.closest('button, a, input')) return;
+  drawerDrag = { id: e.pointerId, startX: e.clientX, curX: e.clientX, w: Math.min(300, (window.innerWidth || 360) * 0.86) };
+});
+$('sidebar').addEventListener('pointermove', e => {
+  if (!drawerDrag || e.pointerId !== drawerDrag.id) return;
+  const dx = Math.min(0, e.clientX - drawerDrag.startX);
+  drawerDrag.curX = e.clientX;
+  if (dx < -6) {
+    $('app').classList.add('sb-dragging');
+    if ($('sidebar').style) $('sidebar').style.transform = `translateX(${dx}px)`;
+    if ($('backdrop').style) $('backdrop').style.opacity = String(clamp(1 + dx / drawerDrag.w, 0, 1));
+  }
+});
+function endDrawerDrag(e) {
+  if (!drawerDrag || (e && e.pointerId !== undefined && e.pointerId !== drawerDrag.id)) return;
+  const dx = drawerDrag.curX - drawerDrag.startX;
+  const w = drawerDrag.w;
+  drawerDrag = null;
+  $('app').classList.remove('sb-dragging');
+  if (dx < -6) setMenu(dx > -w * 0.3);
+}
+$('sidebar').addEventListener('pointerup', endDrawerDrag);
+$('sidebar').addEventListener('pointercancel', endDrawerDrag);
+
+applySidebar();
 
 // Collapsible Sidebar Sections
 const uiCollapse = Object.assign({ subj: false, units: false }, loadObj('ui-collapse'));
