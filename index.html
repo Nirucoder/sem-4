@@ -2429,7 +2429,6 @@ $('vFocusBtn').addEventListener('click', () => {
 
 // Daily Study Streak (resets at 2:00 AM local time)
 const DAY_CUTOFF_HOUR = 2;
-const DAY_MS = 86400000;
 function studyDayKey(ts = Date.now()) {
   const d = new Date(ts);
   d.setHours(d.getHours() - DAY_CUTOFF_HOUR);
@@ -2457,6 +2456,7 @@ function loadStreak() {
   return {
     count: Math.max(0, Number(raw.count) || 0),
     best: Math.max(0, Number(raw.best) || 0),
+    prevBest: raw.prevBest !== undefined ? Math.max(0, Number(raw.prevBest) || 0) : null,
     lastActive: typeof raw.lastActive === 'string' ? raw.lastActive : '',
     days: raw.days && typeof raw.days === 'object' ? raw.days : {}
   };
@@ -2465,7 +2465,7 @@ function effectiveStreak(st, now = Date.now()) {
   const today = studyDayKey(now);
   const yest = shiftDayKey(today, -1);
   const todayCount = Number(st.days[today]) || 0;
-  if (st.lastActive === today) return { count: st.count, activeToday: true, atRisk: false, today, todayCount };
+  if (st.lastActive === today && todayCount > 0) return { count: st.count, activeToday: true, atRisk: false, today, todayCount };
   if (st.lastActive === yest && st.count > 0) return { count: st.count, activeToday: false, atRisk: true, today, todayCount };
   return { count: 0, activeToday: false, atRisk: false, today, todayCount };
 }
@@ -2476,9 +2476,11 @@ function recordActivity(now = Date.now()) {
   if (st.lastActive === today) {
     // Already counted for today's study day; just increment daily activity count
   } else if (st.lastActive === yest && st.count > 0) {
+    st.prevBest = st.best;
     st.count += 1;
     st.lastActive = today;
   } else {
+    st.prevBest = st.best;
     st.count = 1;
     st.lastActive = today;
   }
@@ -2488,6 +2490,28 @@ function recordActivity(now = Date.now()) {
   const minKeep = shiftDayKey(today, -35);
   for (const k of Object.keys(st.days)) {
     if (k < minKeep) delete st.days[k];
+  }
+  save('study-streak', st);
+  renderStreak();
+}
+function removeActivity(now = Date.now()) {
+  const st = loadStreak();
+  const today = studyDayKey(now);
+  const cur = Number(st.days[today]) || 0;
+  if (cur <= 0) return;
+  const next = cur - 1;
+  if (next > 0) {
+    st.days[today] = next;
+  } else {
+    delete st.days[today];
+    if (st.lastActive === today) {
+      st.count = Math.max(0, st.count - 1);
+      st.lastActive = st.count > 0 ? shiftDayKey(today, -1) : '';
+      if (st.prevBest !== null) {
+        st.best = Math.max(st.prevBest, st.count);
+        st.prevBest = null;
+      }
+    }
   }
   save('study-streak', st);
   renderStreak();
@@ -2568,7 +2592,7 @@ $('qs').addEventListener('click', e => {
     const adding = !ticks.has(id);
     adding ? ticks.add(id) : ticks.delete(id);
     save('qb-' + sub, [...ticks]);
-    if (adding) recordActivity();
+    adding ? recordActivity() : removeActivity();
     renderQuestions();
     renderSidebar();
     return;
@@ -2615,13 +2639,13 @@ $('qs').addEventListener('change', e => {
   const row = e.target.closest('.q-row');
   if (!row) return;
   const id = row.dataset.id;
+  const wasDone = ticks.has(id);
   ans[id] = +e.target.value;
   save('ans-' + sub, ans);
   ticks.add(id);
   save('qb-' + sub, [...ticks]);
   keep('retry-' + sub, wrongIds());
-  expanded.add(id);
-  recordActivity();
+  if (!wasDone) recordActivity();
   renderQuestions();
   renderSidebar();
 });
@@ -2635,7 +2659,7 @@ $('vList').addEventListener('click', e => {
   const adding = !vDone.has(n);
   adding ? vDone.add(n) : vDone.delete(n);
   save(sub + '-done', [...vDone]);
-  if (adding) recordActivity();
+  adding ? recordActivity() : removeActivity();
   renderVideos();
   renderSidebar();
 });
