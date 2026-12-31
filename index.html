@@ -585,6 +585,141 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
 }
 .playlist-link:hover { background: var(--accent-soft); border-color: var(--accent-border); }
 
+/* Streak Pill & Popover */
+.streak-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.streak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+.streak-pill svg { width: 13.5px; height: 13.5px; flex: none; }
+.streak-pill:hover { border-color: var(--amber-line); color: var(--ink); }
+.streak-pill.active {
+  background: var(--amber-bg);
+  border-color: var(--amber-line);
+  color: var(--amber-text);
+}
+.streak-pill.at-risk {
+  background: var(--card);
+  border-color: var(--amber-line);
+  color: var(--amber-text);
+}
+.streak-pill.at-risk svg { opacity: 0.72; }
+.streak-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 248px;
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--card);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  z-index: 80;
+}
+.sp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+.sp-head strong {
+  font-family: var(--display);
+  font-size: 14px;
+  color: var(--ink);
+}
+.sp-head span {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.sp-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.sp-stat {
+  padding: 7px 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  text-align: center;
+}
+.sp-stat b {
+  display: block;
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.sp-stat small {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.sp-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.sp-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--muted);
+}
+.sp-day i {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 10px;
+  color: transparent;
+}
+.sp-day.on i {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.sp-day.today { color: var(--ink); font-weight: 700; }
+.sp-day.today:not(.on) i { border-color: var(--accent); }
+.sp-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--dim);
+}
+
 /* Search & Filter Toolbar */
 .toolbar {
   margin-top: 18px;
@@ -1327,6 +1462,13 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
           <h1 class="ws-title" id="wsTitle">Algorithms (DAA)</h1>
         </div>
         <div class="ws-actions">
+          <div class="streak-wrap">
+            <button type="button" class="streak-pill" id="streakBtn" aria-expanded="false" aria-controls="streakPop" title="Study streak (resets at 2:00 AM)">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2.2c.3 2.7-.8 4.6-2.2 6.3-.4-.8-.9-1.5-1.5-2.1C8.3 8.1 6.5 10.6 6.5 13.7A5.5 5.5 0 0 0 12 19.2c3.2 0 5.5-2.5 5.5-5.8 0-3.2-1.8-5.9-2.8-8.1-.4-.9-.8-1.9-1.2-3.1zm-1.4 14.9a2.8 2.8 0 0 1-2.8-2.8c0-1.3.7-2.4 1.5-3.3.3.5.7.9 1.1 1.3.9-.9 1.4-2 1.5-3.1.9 1.3 1.5 2.8 1.5 4.3a2.8 2.8 0 0 1-2.8 3.6z"/></svg>
+              <span id="streakVal">0d</span>
+            </button>
+            <div class="streak-pop" id="streakPop" hidden></div>
+          </div>
           <a id="list" class="playlist-link" target="_blank" rel="noopener" hidden>
             Open playlist
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M7 7h10v10"/></svg>
@@ -2285,6 +2427,136 @@ $('vFocusBtn').addEventListener('click', () => {
   renderVideos();
 });
 
+// Daily Study Streak (resets at 2:00 AM local time)
+const DAY_CUTOFF_HOUR = 2;
+const DAY_MS = 86400000;
+function studyDayKey(ts = Date.now()) {
+  const d = new Date(ts);
+  d.setHours(d.getHours() - DAY_CUTOFF_HOUR);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+function shiftDayKey(key, delta) {
+  const [y, m, d] = key.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + delta);
+  return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+}
+function nextStreakResetTs(ts = Date.now()) {
+  const d = new Date(ts);
+  const r = new Date(d.getFullYear(), d.getMonth(), d.getDate(), DAY_CUTOFF_HOUR, 0, 0, 0);
+  if (r.getTime() <= ts) r.setDate(r.getDate() + 1);
+  return r.getTime();
+}
+function fmtLeft(ms) {
+  const mins = Math.max(1, Math.ceil(ms / 60000));
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return h ? `${h}h ${m}m` : `${m}m`;
+}
+function loadStreak() {
+  const raw = loadObj('study-streak');
+  return {
+    count: Math.max(0, Number(raw.count) || 0),
+    best: Math.max(0, Number(raw.best) || 0),
+    lastActive: typeof raw.lastActive === 'string' ? raw.lastActive : '',
+    days: raw.days && typeof raw.days === 'object' ? raw.days : {}
+  };
+}
+function effectiveStreak(st, now = Date.now()) {
+  const today = studyDayKey(now);
+  const yest = shiftDayKey(today, -1);
+  const todayCount = Number(st.days[today]) || 0;
+  if (st.lastActive === today) return { count: st.count, activeToday: true, atRisk: false, today, todayCount };
+  if (st.lastActive === yest && st.count > 0) return { count: st.count, activeToday: false, atRisk: true, today, todayCount };
+  return { count: 0, activeToday: false, atRisk: false, today, todayCount };
+}
+function recordActivity(now = Date.now()) {
+  const st = loadStreak();
+  const today = studyDayKey(now);
+  const yest = shiftDayKey(today, -1);
+  if (st.lastActive === today) {
+    // Already counted for today's study day; just increment daily activity count
+  } else if (st.lastActive === yest && st.count > 0) {
+    st.count += 1;
+    st.lastActive = today;
+  } else {
+    st.count = 1;
+    st.lastActive = today;
+  }
+  st.best = Math.max(st.best, st.count);
+  st.days[today] = (Number(st.days[today]) || 0) + 1;
+  // Prune entries older than 35 days
+  const minKeep = shiftDayKey(today, -35);
+  for (const k of Object.keys(st.days)) {
+    if (k < minKeep) delete st.days[k];
+  }
+  save('study-streak', st);
+  renderStreak();
+}
+function renderStreak(now = Date.now()) {
+  const st = loadStreak();
+  const info = effectiveStreak(st, now);
+  const btn = $('streakBtn');
+  const val = $('streakVal');
+  val.textContent = info.count + 'd';
+  btn.classList.toggle('active', info.activeToday);
+  btn.classList.toggle('at-risk', info.atRisk);
+  const left = fmtLeft(nextStreakResetTs(now) - now);
+  btn.title = info.activeToday
+    ? `${info.count}-day streak active today (${info.todayCount} done) · Resets at 2:00 AM`
+    : info.atRisk
+      ? `${info.count}-day streak · Do 1 question or video within ${left} (before 2:00 AM) to keep it`
+      : `0-day streak · Solve a question or watch a video to start (resets at 2:00 AM)`;
+
+  const pop = $('streakPop');
+  if (pop && !pop.hidden) {
+    const letters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const weekHtml = [];
+    for (let i = -6; i <= 0; i++) {
+      const k = shiftDayKey(info.today, i);
+      const [y, m, d] = k.split('-').map(Number);
+      const lbl = letters[new Date(y, m - 1, d).getDay()];
+      const cnt = Number(st.days[k]) || 0;
+      weekHtml.push(`<div class="sp-day${cnt > 0 ? ' on' : ''}${i === 0 ? ' today' : ''}" title="${k}: ${cnt} done"><span>${lbl}</span><i>${cnt > 0 ? '✓' : ''}</i></div>`);
+    }
+    const note = info.activeToday
+      ? `Active today! Next study day starts in ${left} (2:00 AM).`
+      : info.atRisk
+        ? `Keep it going — ${left} left until 2:00 AM before your streak resets.`
+        : `Complete 1 question or video to start your streak. Day resets at 2:00 AM.`;
+    pop.innerHTML = `<div class="sp-head"><strong>Study streak</strong><span>2:00 AM reset</span></div>
+      <div class="sp-stats">
+        <div class="sp-stat"><b>${info.count}d</b><small>Current</small></div>
+        <div class="sp-stat"><b>${st.best}d</b><small>Best</small></div>
+        <div class="sp-stat"><b>${info.todayCount}</b><small>Today</small></div>
+      </div>
+      <div class="sp-week">${weekHtml.join('')}</div>
+      <p class="sp-note">${note}</p>`;
+  }
+}
+$('streakBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  const pop = $('streakPop');
+  const open = pop.hidden;
+  pop.hidden = !open;
+  $('streakBtn').setAttribute('aria-expanded', open);
+  if (open) renderStreak();
+});
+document.addEventListener('click', e => {
+  const pop = $('streakPop');
+  if (!pop.hidden && !e.target.closest('.streak-wrap')) {
+    pop.hidden = true;
+    $('streakBtn').setAttribute('aria-expanded', false);
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('streakPop').hidden) {
+    $('streakPop').hidden = true;
+    $('streakBtn').setAttribute('aria-expanded', false);
+  }
+});
+renderStreak();
+setInterval(() => renderStreak(), 60000);
+
 // Question List Events
 $('qs').addEventListener('click', e => {
   const row = e.target.closest('.q-row');
@@ -2293,8 +2565,10 @@ $('qs').addEventListener('click', e => {
   const q = getQ(id);
 
   if (e.target.closest('[data-act="toggle"]')) {
-    ticks.has(id) ? ticks.delete(id) : ticks.add(id);
+    const adding = !ticks.has(id);
+    adding ? ticks.add(id) : ticks.delete(id);
     save('qb-' + sub, [...ticks]);
+    if (adding) recordActivity();
     renderQuestions();
     renderSidebar();
     return;
@@ -2347,6 +2621,7 @@ $('qs').addEventListener('change', e => {
   save('qb-' + sub, [...ticks]);
   keep('retry-' + sub, wrongIds());
   expanded.add(id);
+  recordActivity();
   renderQuestions();
   renderSidebar();
 });
@@ -2357,8 +2632,10 @@ $('vList').addEventListener('click', e => {
   const row = e.target.closest('.v-row');
   if (!row) return;
   const n = +row.dataset.n;
-  vDone.has(n) ? vDone.delete(n) : vDone.add(n);
+  const adding = !vDone.has(n);
+  adding ? vDone.add(n) : vDone.delete(n);
   save(sub + '-done', [...vDone]);
+  if (adding) recordActivity();
   renderVideos();
   renderSidebar();
 });
