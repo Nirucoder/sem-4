@@ -900,6 +900,53 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
 .q-act:hover { color: var(--accent); }
 .q-act.primary { color: var(--accent); }
 
+/* Inline MCQ Options */
+.q-mcq {
+  margin-top: 8px;
+}
+.q-mcq .t {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 6px 0 10px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.q-mcq img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 10px auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 8px;
+}
+.q-mcq details {
+  margin-top: 6px;
+}
+.q-mcq summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.q-mcq summary::-webkit-details-marker { display: none; }
+.q-mcq summary::before { content: '▸'; font-size: 11px; }
+.q-mcq details[open] > summary::before { content: '▾'; }
+.q-mcq-feedback {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.q-mcq-prompt { cursor: default; }
+
 /* Expanded Question Drawer */
 .q-drawer {
   margin-top: 10px;
@@ -1649,6 +1696,30 @@ function updateFilterUI() {
   $('retryBtn').setAttribute('aria-pressed', retrying);
 }
 
+function renderInlineMcq(q, id) {
+  const a = ans[id], done = a !== undefined, graded = q.c >= 0;
+  if (sub === 'daa') {
+    const opts = q.o.map((o, j) => {
+      const cls = done && graded ? (j === q.c ? ' right' : j === a ? ' wrong' : '') : '';
+      return `<label class="opt${cls}"><input type="radio" name="${sub}${id}" value="${j}" ${a === j ? 'checked' : ''}><span>${'abcd'[j]}) ${o}${cls === ' right' ? ' <b>✓</b>' : cls === ' wrong' ? ' <b>✗</b>' : ''}</span></label>`;
+    }).join('');
+    const A = `<p class="sol-head">Answer: ${q.c >= 0 ? 'abcd'[q.c] + ') ' + q.o[q.c] : 'not marked in the source'}${a === undefined ? '' : `<br>Your choice: ${'abcd'[a]}) ${q.o[a]} ${q.c < 0 ? '' : a === q.c ? '✓ Correct' : '✗ Wrong'}`}</p><div class="t">${q.y || ''}</div>`
+      + (a === undefined ? '' : '<button type="button" class="drawer-btn again">Try again</button>')
+      + (isD(sub, id) ? img(q.Q, 'Original with diagram') : origHtml(q, 1));
+    return opts + `<details class="sol" ${done ? 'open' : ''}><summary>Show solution</summary>${A}</details>`;
+  }
+
+  // AI & PQT
+  const opts = q.o.map((o, j) => {
+    const cls = done && graded ? (j === q.c ? ' right' : j === a ? ' wrong' : '') : '';
+    return `<label class="opt${cls}"><input type="radio" name="${sub}${id}" value="${j}" ${a === j ? 'checked' : ''} ${done ? 'disabled' : ''}><span>${o}${cls === ' right' ? ' <b>✓ Correct</b>' : cls === ' wrong' ? ' <b>✗ Your choice</b>' : ''}</span></label>`;
+  }).join('');
+  const fb = done
+    ? `<div class="q-mcq-feedback"><p class="sol-head">${graded ? (a === q.c ? '✓ Correct!' : '✗ Not quite.') : 'Not marked.'}</p>${q.y ? `<div class="t">${q.y}</div>` : ''}<button type="button" class="drawer-btn again">Try again</button>${isD(sub, id) ? img(q.Q, 'Original with diagram') : origHtml(q, 1)}</div>`
+    : '';
+  return opts + fb;
+}
+
 function renderQuestionRow(q, u, i, dispNum, showUnitBadge) {
   const id = u + '-' + i;
   const done = ticks.has(id);
@@ -1657,7 +1728,8 @@ function renderQuestionRow(q, u, i, dispNum, showUnitBadge) {
   const isVip = sub !== 'pqt' && !q.src && p === 'Very important';
   const isImp = sub !== 'pqt' && !q.src && p === 'Important';
   const wrong = isWrongNow(id);
-  const isOpen = expanded.has(id);
+  const isMcq = Array.isArray(q.o) && q.o.length > 0;
+  const isOpen = !isMcq && expanded.has(id);
   const prev = promptPreview(q, id);
   const topic = cleanTopic(q, id);
 
@@ -1669,18 +1741,19 @@ function renderQuestionRow(q, u, i, dispNum, showUnitBadge) {
   if (wrong) metaParts.push('<span class="m-sep">·</span><span class="m-wrong">Wrong MCQ</span>');
   if (q.fq && q.fq > 1) metaParts.push(`<span class="m-sep">·</span><span class="m-freq">Asked ${q.fq}×</span>`);
 
-  const hasInteractive = !!q.o || !!q.y || !!q.img || !!q.orig || isD(sub, id) || !!q.Q;
-  const mainActLabel = isOpen ? 'Hide' : (q.o ? 'Attempt MCQ' : 'Solution');
+  const hasSolDrawer = !isMcq && (!!q.y || !!q.img || !!q.orig || isD(sub, id) || !!q.Q);
+  const mainActLabel = isOpen ? 'Hide' : 'Solution';
 
   return `<article class="q-row${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-id="${id}">
     <button type="button" class="check-btn" data-act="toggle" aria-label="${done ? 'Mark undone' : 'Mark done'}" aria-pressed="${done}">${CHECK_SVG}</button>
     <div class="q-main">
-      ${prev.hasText ? `<div class="q-prompt" data-act="expand">${prev.html}</div>` : ''}
-      ${prev.imgSrc ? `<img loading="lazy" decoding="async" alt="Question ${dispNum}" src="${prev.imgSrc}" class="q-thumb" data-act="expand" style="cursor:pointer">` : ''}
+      ${prev.hasText ? `<div class="q-prompt${isMcq ? ' q-mcq-prompt' : ''}"${isMcq ? '' : ' data-act="expand"'}>${prev.html}</div>` : ''}
+      ${prev.imgSrc ? `<img loading="lazy" decoding="async" alt="Question ${dispNum}" src="${prev.imgSrc}" class="q-thumb"${isMcq ? '' : ' data-act="expand" style="cursor:pointer"'}>` : ''}
+      ${isMcq ? `<div class="q-mcq">${renderInlineMcq(q, id)}</div>` : ''}
       <div class="q-sub">
         <div class="q-meta">${metaParts.join('')}</div>
         <div class="q-actions">
-          ${hasInteractive ? `<button type="button" class="q-act${isOpen || q.o ? ' primary' : ''}" data-act="expand">${mainActLabel}</button>` : ''}
+          ${hasSolDrawer ? `<button type="button" class="q-act${isOpen ? ' primary' : ''}" data-act="expand">${mainActLabel}</button>` : ''}
           <button type="button" class="q-act copy">Copy</button>
         </div>
       </div>
