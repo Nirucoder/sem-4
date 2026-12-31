@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>DAA, AI and PQT study tracker</title>
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="claude:search" content="A study checklist for algorithms, artificial intelligence and probability and queueing theory. Tick lecture videos and question bank questions, open solutions and watch progress bars fill.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -255,15 +258,37 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
   display: flex;
   justify-content: space-between;
   align-items: center;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
   font-family: var(--mono);
   font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
-  margin: 0 8px 6px;
+  margin: 0 0 4px;
+  text-align: left;
+  transition: background 0.12s, color 0.12s;
 }
-.sb-section + .sb-section { margin-top: 22px; }
+.sb-toggle { cursor: pointer; }
+.sb-toggle:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.sb-chev {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  opacity: 0.72;
+  transition: transform 0.16s ease, opacity 0.12s;
+}
+.sb-toggle:hover .sb-chev { opacity: 1; }
+.sb-toggle[aria-expanded="false"] .sb-chev { transform: rotate(-90deg); }
+.sb-section + .sb-section { margin-top: 18px; }
+.sb-section.collapsed + .sb-section { margin-top: 10px; }
 
 /* Subject Buttons (decluttered borderless list) */
 .subj-nav {
@@ -1124,15 +1149,19 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
     </div>
 
     <div class="sb-scroll">
-      <div class="sb-section">
-        <div class="sb-label"><span>SUBJECTS</span></div>
+      <div class="sb-section" id="sbSubjSection">
+        <button type="button" class="sb-label sb-toggle" id="subjToggle" aria-expanded="true" aria-controls="subjNav" title="Minimize or expand subjects">
+          <span>SUBJECTS</span>
+          <svg class="sb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
         <nav class="subj-nav" id="subjNav"></nav>
       </div>
 
       <div class="sb-section" id="sbUnitsSection">
-        <div class="sb-label">
+        <button type="button" class="sb-label sb-toggle" id="unitsToggle" aria-expanded="true" aria-controls="sbUnits" title="Minimize or expand units">
           <span id="sbUnitsLabel">DAA UNITS</span>
-        </div>
+          <svg class="sb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
         <div class="sb-units" id="sbUnits"></div>
       </div>
     </div>
@@ -1830,6 +1859,28 @@ function setMenu(open) {
 $('menuBtn').addEventListener('click', () => setMenu(true));
 $('sbClose').addEventListener('click', () => setMenu(false));
 $('backdrop').addEventListener('click', () => setMenu(false));
+
+// Collapsible Sidebar Sections
+const uiCollapse = Object.assign({ subj: false, units: false }, loadObj('ui-collapse'));
+function applyCollapse() {
+  $('subjNav').hidden = !!uiCollapse.subj;
+  $('subjToggle').setAttribute('aria-expanded', !uiCollapse.subj);
+  $('sbSubjSection').classList.toggle('collapsed', !!uiCollapse.subj);
+  $('sbUnits').hidden = !!uiCollapse.units;
+  $('unitsToggle').setAttribute('aria-expanded', !uiCollapse.units);
+  $('sbUnitsSection').classList.toggle('collapsed', !!uiCollapse.units);
+}
+$('subjToggle').addEventListener('click', () => {
+  uiCollapse.subj = !uiCollapse.subj;
+  save('ui-collapse', uiCollapse);
+  applyCollapse();
+});
+$('unitsToggle').addEventListener('click', () => {
+  uiCollapse.units = !uiCollapse.units;
+  save('ui-collapse', uiCollapse);
+  applyCollapse();
+});
+applyCollapse();
 
 // Navigation Events
 $('subjNav').addEventListener('click', e => {
