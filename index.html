@@ -786,6 +786,62 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
   gap: 7px;
   margin-top: 10px;
 }
+.mark-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+.mark-label {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-right: 2px;
+  flex: none;
+}
+.mchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--dim);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex: none;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.mchip:hover {
+  background: var(--card);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.mchip[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.mchip span {
+  font-family: var(--mono);
+  font-size: 10px;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+.mchip[aria-pressed="true"] span { opacity: 0.9; }
+.m-mark {
+  color: var(--dim);
+  font-weight: 600;
+}
 .fchip {
   display: inline-flex;
   align-items: center;
@@ -1394,6 +1450,8 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
   .sb-resizer::after { display: none; }
   .ws-inner { padding: 20px 16px 56px; }
   .search-row { flex-direction: column; }
+  .mark-row { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .mark-row::-webkit-scrollbar { display: none; }
   .reset-btn { padding: 9px 14px; }
   .q-row { grid-template-columns: 26px minmax(0, 1fr) 30px; gap: 10px; }
 }
@@ -1516,6 +1574,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
               <span id="retryText">Wrong MCQs (0)</span>
             </button>
           </div>
+          <div class="mark-row" id="markRow" role="group" aria-label="Filter by marks"></div>
         </div>
 
         <div class="unit-head">
@@ -1634,6 +1693,7 @@ let ans = {};
 let vipOnly = false;
 let hideDone = false;
 let revOnly = false;
+let markFilter = 'all';
 let vHideDone = false;
 let retrying = false;
 let retryMem = new Set();
@@ -1671,7 +1731,27 @@ function getQOrder(u) {
     );
 }
 
+function getMarkLabel(q) {
+  const m = q.m && q.m.match(/[\d–-]+ Marks?/);
+  return m ? m[0] : 'Unmarked';
+}
+
+function getSubjectMarks(k) {
+  const counts = new Map();
+  B[k].forEach(u => u.q.forEach(q => {
+    const lbl = getMarkLabel(q);
+    counts.set(lbl, (counts.get(lbl) || 0) + 1);
+  }));
+  return [...counts.entries()].sort((a, b) => {
+    if (a[0] === 'Unmarked') return 1;
+    if (b[0] === 'Unmarked') return -1;
+    const na = parseInt(a[0], 10), nb = parseInt(b[0], 10);
+    return (na - nb) || a[0].localeCompare(b[0]);
+  });
+}
+
 function matchQ(q, id) {
+  if (markFilter !== 'all' && getMarkLabel(q) !== markFilter) return false;
   if (vipOnly && sub !== 'pqt' && pr(q.m) !== 'Very important') return false;
   if (revOnly && !flags().has(id)) return false;
   if (retrying && !retryMem.has(id)) return false;
@@ -1686,7 +1766,7 @@ function matchQ(q, id) {
 }
 
 function isGlobalFilter() {
-  return retrying || revOnly || !!$('find').value.trim();
+  return markFilter !== 'all' || retrying || revOnly || !!$('find').value.trim();
 }
 
 function cleanTopic(q, id) {
@@ -1836,6 +1916,15 @@ function updateFilterUI() {
   $('retryText').textContent = retrying ? 'Show all' : `Wrong MCQs (${wCount})`;
   $('retryBtn').disabled = !retrying && !wCount;
   $('retryBtn').setAttribute('aria-pressed', retrying);
+
+  const markOpts = getSubjectMarks(sub);
+  const totalSubQ = markOpts.reduce((s, [, c]) => s + c, 0);
+  $('markRow').innerHTML =
+    `<span class="mark-label">Marks</span>` +
+    `<button type="button" class="mchip" data-mk="all" aria-pressed="${markFilter === 'all'}">All <span>${totalSubQ}</span></button>` +
+    markOpts.map(([lbl, count]) =>
+      `<button type="button" class="mchip" data-mk="${esc(lbl)}" aria-pressed="${markFilter === lbl}">${esc(lbl)} <span>${count}</span></button>`
+    ).join('');
 }
 
 function renderInlineMcq(q, id) {
@@ -1875,8 +1964,10 @@ function renderQuestionRow(q, u, i, dispNum, showUnitBadge) {
   const prev = promptPreview(q, id);
   const topic = cleanTopic(q, id);
 
+  const markLbl = getMarkLabel(q);
   const metaParts = [`<span class="q-code">Q-${pad2(dispNum)}</span>`];
   if (showUnitBadge) metaParts.push(`<span class="m-unit">Unit ${pad2(u + 1)}</span>`);
+  if (markLbl !== 'Unmarked' && topic !== markLbl) metaParts.push(`<span class="m-sep">·</span><span class="m-mark">${esc(markLbl)}</span>`);
   if (topic) metaParts.push(`<span class="m-sep">·</span><span class="m-topic">${esc(topic)}</span>`);
   if (isVip) metaParts.push('<span class="m-sep">·</span><span class="m-vip">Important</span>');
   else if (isImp) metaParts.push('<span class="m-sep">·</span><span class="m-imp">Key</span>');
@@ -1924,10 +2015,16 @@ function renderQuestions() {
       });
     });
     shown = items.length;
-    const label = retrying ? 'Wrong MCQs' : revOnly ? 'Revise again' : 'Search results';
     const qText = $('find').value.trim();
+    const label = retrying ? 'Wrong MCQs' : revOnly ? 'Revise again' : markFilter !== 'all' ? markFilter : 'Search results';
     $('qUnitMeta').textContent = `${label} · ${shown} of ${total} shown`;
-    $('qUnitTitle').textContent = qText ? `Matches for “${qText}”` : retrying ? 'Wrong MCQs' : 'Flagged for revision';
+    $('qUnitTitle').textContent = qText
+      ? `Matches for “${qText}”`
+      : retrying
+        ? 'Wrong MCQs'
+        : revOnly
+          ? 'Flagged for revision'
+          : `${markFilter} questions`;
     $('qFocusBtn').hidden = true;
     html = items.map(([q, u, i, num]) => renderQuestionRow(q, u, i, num, true)).join('');
   } else {
@@ -2149,6 +2246,7 @@ function applyHash() {
   const nextMode = nextSub === 'pqt' ? 'q' : (m === 'v' ? 'v' : (m === 'q' ? 'q' : (raw ? 'v' : 'q')));
   if (nextSub !== sub) {
     retrying = false;
+    markFilter = 'all';
     expanded.clear();
     if (nextSub === 'pqt') vipOnly = false;
   }
@@ -2159,6 +2257,7 @@ function applyHash() {
     pendingGoUnit = null;
     retrying = false;
     revOnly = false;
+    markFilter = 'all';
     $('find').value = '';
   }
   renderAll();
@@ -2375,6 +2474,7 @@ $('sbUnits').addEventListener('click', e => {
     activeQUnit[sub] = +qb.dataset.qu;
     retrying = false;
     revOnly = false;
+    markFilter = 'all';
     $('find').value = '';
     renderAll();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2400,7 +2500,16 @@ $('resetBtn').addEventListener('click', () => {
   vipOnly = false;
   hideDone = false;
   revOnly = false;
+  markFilter = 'all';
   retrying = false;
+  renderQuestions();
+  renderSidebar();
+});
+$('markRow').addEventListener('click', e => {
+  const b = e.target.closest('[data-mk]');
+  if (!b) return;
+  const val = b.dataset.mk;
+  markFilter = (markFilter === val && val !== 'all') ? 'all' : val;
   renderQuestions();
   renderSidebar();
 });
