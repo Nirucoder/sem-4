@@ -1736,9 +1736,10 @@ function getMarkLabel(q) {
   return m ? m[0] : 'Unmarked';
 }
 
-function getSubjectMarks(k) {
+function getScopedMarks(k, unitIdx) {
   const counts = new Map();
-  B[k].forEach(u => u.q.forEach(q => {
+  const units = unitIdx >= 0 ? [B[k][unitIdx]] : B[k];
+  units.forEach(u => u && u.q.forEach(q => {
     const lbl = getMarkLabel(q);
     counts.set(lbl, (counts.get(lbl) || 0) + 1);
   }));
@@ -1766,7 +1767,7 @@ function matchQ(q, id) {
 }
 
 function isGlobalFilter() {
-  return markFilter !== 'all' || retrying || revOnly || !!$('find').value.trim();
+  return retrying || revOnly || !!$('find').value.trim();
 }
 
 function cleanTopic(q, id) {
@@ -1917,11 +1918,13 @@ function updateFilterUI() {
   $('retryBtn').disabled = !retrying && !wCount;
   $('retryBtn').setAttribute('aria-pressed', retrying);
 
-  const markOpts = getSubjectMarks(sub);
-  const totalSubQ = markOpts.reduce((s, [, c]) => s + c, 0);
+  const scopeUnit = isGlobalFilter() ? -1 : Math.min(activeQUnit[sub] || 0, B[sub].length - 1);
+  const markOpts = getScopedMarks(sub, scopeUnit);
+  if (markFilter !== 'all' && !markOpts.some(([lbl]) => lbl === markFilter)) markFilter = 'all';
+  const totalScopeQ = markOpts.reduce((s, [, c]) => s + c, 0);
   $('markRow').innerHTML =
     `<span class="mark-label">Marks</span>` +
-    `<button type="button" class="mchip" data-mk="all" aria-pressed="${markFilter === 'all'}">All <span>${totalSubQ}</span></button>` +
+    `<button type="button" class="mchip" data-mk="all" aria-pressed="${markFilter === 'all'}">All <span>${totalScopeQ}</span></button>` +
     markOpts.map(([lbl, count]) =>
       `<button type="button" class="mchip" data-mk="${esc(lbl)}" aria-pressed="${markFilter === lbl}">${esc(lbl)} <span>${count}</span></button>`
     ).join('');
@@ -1999,9 +2002,10 @@ function renderQuestionRow(q, u, i, dispNum, showUnitBadge) {
 function renderQuestions() {
   const sm = SUBJ_META[sub];
   $('find').placeholder = sm.placeholder;
+  const globalMode = isGlobalFilter();
+  if (!globalMode) activeQUnit[sub] = Math.min(activeQUnit[sub] || 0, B[sub].length - 1);
   updateFilterUI();
 
-  const globalMode = isGlobalFilter();
   let html = '';
   let shown = 0, total = 0, doneCount = 0;
 
@@ -2016,20 +2020,13 @@ function renderQuestions() {
     });
     shown = items.length;
     const qText = $('find').value.trim();
-    const label = retrying ? 'Wrong MCQs' : revOnly ? 'Revise again' : markFilter !== 'all' ? markFilter : 'Search results';
+    const label = retrying ? 'Wrong MCQs' : revOnly ? 'Revise again' : 'Search results';
     $('qUnitMeta').textContent = `${label} · ${shown} of ${total} shown`;
-    $('qUnitTitle').textContent = qText
-      ? `Matches for “${qText}”`
-      : retrying
-        ? 'Wrong MCQs'
-        : revOnly
-          ? 'Flagged for revision'
-          : `${markFilter} questions`;
+    $('qUnitTitle').textContent = qText ? `Matches for “${qText}”` : retrying ? 'Wrong MCQs' : 'Flagged for revision';
     $('qFocusBtn').hidden = true;
     html = items.map(([q, u, i, num]) => renderQuestionRow(q, u, i, num, true)).join('');
   } else {
-    const u = Math.min(activeQUnit[sub] || 0, B[sub].length - 1);
-    activeQUnit[sub] = u;
+    const u = activeQUnit[sub];
     const unit = B[sub][u];
     total = unit.q.length;
     doneCount = unit.q.filter((_, i) => ticks.has(u + '-' + i)).length;
@@ -2474,7 +2471,6 @@ $('sbUnits').addEventListener('click', e => {
     activeQUnit[sub] = +qb.dataset.qu;
     retrying = false;
     revOnly = false;
-    markFilter = 'all';
     $('find').value = '';
     renderAll();
     window.scrollTo({ top: 0, behavior: 'smooth' });
